@@ -17,22 +17,6 @@ def prompt_text(message: str, default: Optional[str] = None) -> str:
     )
 
 
-def prompt_int(message: str, min_val: Optional[int] = None, max_val: Optional[int] = None) -> int:
-    """Solicita un número entero al usuario."""
-    while True:
-        value = IntPrompt.ask(
-            f"[{COLORS['primary']}]{ICONS['arrow']} {message}[/{COLORS['primary']}]",
-            console=console,
-        )
-        if min_val is not None and value < min_val:
-            console.print(f"[{COLORS['error']}]{ICONS['error']} El valor debe ser >= {min_val}[/{COLORS['error']}]")
-            continue
-        if max_val is not None and value > max_val:
-            console.print(f"[{COLORS['error']}]{ICONS['error']} El valor debe ser <= {max_val}[/{COLORS['error']}]")
-            continue
-        return value
-
-
 def prompt_confirm(message: str, default: bool = False) -> bool:
     """Solicita confirmación Sí/No."""
     return Confirm.ask(
@@ -105,3 +89,34 @@ def prompt_extraction_type() -> int:
             console=console,
         )
         return int(choice)
+
+
+def prompt_file_selection(files: list[str]) -> int:
+    """Solicita al usuario seleccionar un archivo de una lista.
+
+    Returns:
+        Índice (0-based) del archivo seleccionado.
+    """
+    console.print()
+    console.print(f"[{COLORS['info']}]{ICONS['info']} Archivos encontrados:[/{COLORS['info']}]")
+    for i, name in enumerate(files, start=1):
+        console.print(f"  [{i}] {name}")
+
+    console.print()
+    console.print(f"  [0] Archivo más reciente (primero de la lista)")
+
+    while True:
+        choice = Prompt.ask(
+            f"[{COLORS['primary']}]{ICONS['arrow']} Seleccione archivo[/{COLORS['primary']}]",
+            console=console,
+        ).strip()
+
+        try:
+            idx = int(choice)
+            if idx == 0:
+                return 0
+            if 1 <= idx <= len(files):
+                return idx - 1
+            console.print(f"[{COLORS['error']}]{ICONS['error']} Opción fuera de rango[/{COLORS['error']}]")
+        except ValueError:
+            console.print(f"[{COLORS['error']}]{ICONS['error']} Ingrese un número válido[/{COLORS['error']}]")

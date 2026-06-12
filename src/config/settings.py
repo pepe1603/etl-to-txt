@@ -1,49 +1,53 @@
-"""Configuración global del proyecto ETL."""
+"""Configuración global del proyecto ETL Multi-Formato."""
 
-import re
 import logging
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
-APP_NAME: str = "ETL Excel Extractor"
-APP_VERSION: str = "2.0.0"
+@dataclass(frozen=True)
+class Settings:
+    """Configuración inmutable de la aplicación."""
 
-PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent.parent
+    APP_NAME: str = "ETL Multi-Format Extractor"
+    APP_VERSION: str = "3.0.0"
 
-INPUT_DIR: Path = PROJECT_ROOT / "data" / "input"
-OUTPUT_DIR: Path = PROJECT_ROOT / "data" / "output"
-LOG_DIR: Path = PROJECT_ROOT / "logs"
-LOG_FILE: Path = LOG_DIR / "etl.log"
+    PROJECT_ROOT: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent)
 
-FILENAME_PATTERN: re.Pattern[str] = re.compile(
-    r"^[a-zA-Z0-9_-]+_\d{8}_\d{6}\.xlsx$"
-)
+    INPUT_DIR: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "data" / "input")
+    OUTPUT_DIR: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "data" / "output")
+    LOG_DIR: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "logs")
+    LOG_FILE: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "logs" / "etl.log")
 
-LOG_LEVEL: int = logging.DEBUG
-LOG_FORMAT: str = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
-LOG_DATE_FORMAT: str = "%Y-%m-%d %H:%M:%S"
+    SUPPORTED_FORMATS: tuple[str, ...] = (".xlsx", ".csv", ".json", ".xml", ".parquet")
+
+    LOG_LEVEL: int = logging.DEBUG
+    LOG_FORMAT: str = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
+    LOG_DATE_FORMAT: str = "%Y-%m-%d %H:%M:%S"
+
+    def ensure_directories(self) -> None:
+        """Crea los directorios necesarios si no existen."""
+        self.INPUT_DIR.mkdir(parents=True, exist_ok=True)
+        self.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        self.LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def ensure_directories() -> None:
-    """Crea los directorios necesarios si no existen."""
-    INPUT_DIR.mkdir(parents=True, exist_ok=True)
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    LOG_DIR.mkdir(parents=True, exist_ok=True)
+settings = Settings()
 
 
 def setup_logging() -> logging.Logger:
     """Configura y retorna el logger principal."""
-    ensure_directories()
+    settings.ensure_directories()
 
     logger = logging.getLogger("etl")
-    logger.setLevel(LOG_LEVEL)
+    logger.setLevel(settings.LOG_LEVEL)
 
     if logger.handlers:
         return logger
 
-    file_handler = logging.FileHandler(LOG_FILE, encoding="utf-8")
-    file_handler.setLevel(LOG_LEVEL)
-    file_fmt = logging.Formatter(LOG_FORMAT, datefmt=LOG_DATE_FORMAT)
+    file_handler = logging.FileHandler(settings.LOG_FILE, encoding="utf-8")
+    file_handler.setLevel(settings.LOG_LEVEL)
+    file_fmt = logging.Formatter(settings.LOG_FORMAT, datefmt=settings.LOG_DATE_FORMAT)
     file_handler.setFormatter(file_fmt)
 
     console_handler = logging.StreamHandler()

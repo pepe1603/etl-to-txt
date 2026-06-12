@@ -1,62 +1,82 @@
-# ETL Excel Extractor v2.0
+# ETL Multi-Format Extractor v3.0
 
-Herramienta CLI moderna para extraer columnas desde archivos Excel (.xlsx) y exportarlas a TXT formateados.
+Herramienta CLI profesional para extraer columnas desde múltiples formatos de archivo y exportarlas a TXT formateados.
 
-## Características
+## Formatos Soportados
 
-- CLI elegante con Rich y Typer
-- Detección automática del Excel más reciente
-- Selección interactiva de columnas
-- Limpieza básica de datos
-- Exportación a TXT con formato profesional
-- Logging completo
+| Formato | Extensión | Reader |
+|---------|-----------|--------|
+| Excel | `.xlsx` | ExcelReader |
+| CSV | `.csv` | CsvReader |
+| JSON | `.json` | JsonReader |
+| XML | `.xml` | XmlReader |
+| Parquet | `.parquet` | ParquetReader |
 
-## Estructura
+## Arquitectura
 
 ```
-etl_excel_project/
+etl-to-txt/
 ├── data/
-│   ├── input/          ← Colocar archivos .xlsx aquí
+│   ├── input/          ← Colocar archivos aquí
 │   └── output/         ← Archivos .txt generados
 ├── logs/
 │   └── etl.log
 ├── src/
-│   ├── main.py         ← CLI entry point
+│   ├── main.py              ← CLI entry point (Typer)
 │   ├── config/
-│   │   └── settings.py
+│   │   └── settings.py      ← Configuración global (dataclass)
+│   ├── models/
+│   │   └── models.py        ← Dataclasses del dominio
 │   ├── core/
-│   │   ├── models.py
+│   │   ├── orchestrator.py  ← Orquestador del flujo ETL
+│   │   ├── factory.py       ← ReaderFactory (patrón Factory)
+│   │   └── exceptions.py    ← Excepciones personalizadas
+│   ├── readers/
+│   │   ├── base_reader.py   ← Interfaz abstracta BaseReader
 │   │   ├── excel_reader.py
-│   │   ├── data_cleaner.py
-│   │   ├── txt_exporter.py
-│   │   └── validators.py
+│   │   ├── csv_reader.py
+│   │   ├── json_reader.py
+│   │   ├── xml_reader.py
+│   │   └── parquet_reader.py
+│   ├── processors/
+│   │   ├── cleaner.py       ← Limpieza de datos
+│   │   ├── selector.py      ← Selección de columnas
+│   │   ├── sorter.py        ← Ordenamiento
+│   │   └── validator.py     ← Validaciones
+│   ├── exporters/
+│   │   └── txt_exporter.py  ← Exportador único a TXT
 │   └── ui/
-│       ├── console.py
-│       ├── styles.py
-│       ├── tables.py
-│       ├── prompts.py
-│       └── screens.py
+│       ├── console.py       ← Rich console
+│       ├── styles.py        ← Colores e iconos
+│       ├── tables.py        ← Tablas Rich
+│       ├── prompts.py       ← Prompts interactivos
+│       └── screens.py       ← Pantallas completas
+├── tests/
 ├── requirements.txt
-└── README.md
+├── README.md
+└── .gitignore
 ```
 
 ## Instalación
 
 ```bash
 python -m venv env
-env\Scripts\activate  # Windows
-source env/bin/activate  # Linux/Mac
+env\Scripts\activate        # Windows
+source env/bin/activate     # Linux/Mac
 pip install -r requirements.txt
 ```
 
-## Uso
+## Comandos CLI
 
 ```bash
 # Ejecutar flujo ETL completo
 python src/main.py run
 
-# Validar archivos Excel
+# Validar archivos en data/input/
 python src/main.py validate
+
+# Mostrar formatos soportados
+python src/main.py formats
 
 # Mostrar configuración
 python src/main.py info
@@ -65,39 +85,38 @@ python src/main.py info
 python src/main.py version
 ```
 
-## Formato de archivos Excel
-
-Los archivos deben seguir el patrón:
+## Flujo ETL
 
 ```
-nombre_YYYYMMDD_HHMMSS.xlsx
+Entrada (xlsx/csv/json/xml/parquet)
+    ↓
+Reader específico (Factory Pattern)
+    ↓
+pandas.DataFrame
+    ↓
+Selección de columnas
+    ↓
+Limpieza opcional
+    ↓
+Eliminación de duplicados
+    ↓
+Ordenamiento alfabético
+    ↓
+Exportación TXT
 ```
 
-Ejemplos:
-- `clientes_20250612_143501.xlsx`
-- `productos_20250612_153010.xlsx`
+## Extensibilidad
 
-## Comandos CLI
+Para agregar un nuevo formato:
 
-### `etl run`
-Ejecuta el flujo ETL completo:
-1. Detecta el Excel más reciente
-2. Muestra columnas disponibles
-3. Permite seleccionar columnas
-4. Aplica limpieza opcional
-5. Exporta a TXT
+1. Crear un nuevo reader en `src/readers/` que herede de `BaseReader`
+2. Registrarlo en `ReaderFactory`:
 
-### `etl validate`
-Valida archivos Excel en `data/input/`:
-- Verifica formato de nombre
-- Muestra metadatos
-- Confirma legibilidad
+```python
+ReaderFactory.register_reader(".sqlite", SqliteReader)
+```
 
-### `etl info`
-Muestra configuración actual del sistema.
-
-### `etl version`
-Muestra la versión del programa.
+No se requiere modificar el flujo ETL ni el exportador.
 
 ## Requisitos
 
@@ -106,3 +125,4 @@ Muestra la versión del programa.
 - openpyxl
 - typer
 - rich
+- pyarrow (para Parquet)

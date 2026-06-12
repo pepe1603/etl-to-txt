@@ -1,4 +1,4 @@
-"""Punto de entrada principal con Typer CLI."""
+"""Punto de entrada principal con Typer CLI - ETL Multi-Formato."""
 
 import sys
 from pathlib import Path
@@ -8,9 +8,8 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 import typer
-from rich.status import Status
 
-from src.config.settings import APP_NAME, APP_VERSION, setup_logging, ensure_directories
+from src.config.settings import settings, setup_logging
 from src.ui.console import console
 from src.ui.screens import (
     show_banner,
@@ -25,16 +24,28 @@ from src.ui.screens import (
     show_error_panel,
     show_config_info,
 )
-from src.ui.tables import create_columns_table, create_file_info_panel, create_summary_panel, create_validation_table
-from src.ui.prompts import prompt_text, prompt_confirm, prompt_columns, prompt_extraction_type
-from src.core.excel_reader import find_latest_excel, load_excel, get_column_infos, find_all_excel_files
-from src.core.data_cleaner import process_extraction
-from src.core.txt_exporter import generate_output_filename, build_txt_content, export_txt
-from src.core.models import ProcessSummary
+from src.ui.tables import (
+    create_columns_table,
+    create_file_info_panel,
+    create_summary_panel,
+    create_validation_table,
+    create_formats_table,
+)
+from src.ui.prompts import (
+    prompt_text,
+    prompt_confirm,
+    prompt_columns,
+    prompt_extraction_type,
+    prompt_file_selection,
+)
+from src.processors.validator import find_supported_files, validate_file_list
+from src.exporters.txt_exporter import generate_output_filename, build_txt_content, export_txt
+from src.core.orchestrator import ETLOrchestrator
+from src.core.factory import ReaderFactory
 
 app = typer.Typer(
     name="etl",
-    help="ETL Excel Extractor - Herramienta CLI para extracción de datos desde Excel.",
+    help="ETL Multi-Format Extractor - Herramienta CLI para extracción de datos a TXT.",
     add_completion=False,
 )
 
@@ -44,79 +55,75 @@ logger = setup_logging()
 @app.command()
 def run() -> None:
     """Ejecuta el flujo ETL completo."""
-    ensure_directories()
+    settings.ensure_directories()
     logger.info("Inicio del proceso ETL.")
 
     show_banner()
     show_instructions()
 
-    show_step(1, "Detección de archivo Excel")
-    with console.status("[bold cyan]Buscando archivo Excel...[/bold cyan]") as status:
-        file_info = find_latest_excel()
+    orchestrator = ETLOrchestrator()
 
-    if file_info is None:
-        show_error_panel("No se encontró ningún archivo Excel válido.")
-        logger.error("Proceso abortado: sin archivo válido.")
+    show_step(1, "Detección de archivos")
+    with console.status("[bold cyan]Buscando archivos...[/bold cyan]"):
+        files = find_supported_files()
+
+    if not files:
+        show_error_panel("No se encontraron archivos con formatos soportados.")
+        logger.error("Proceso abortado: sin archivos válidos.")
         raise typer.Exit(code=1)
 
-    show_success(f"Archivo encontrado: {file_info.name}")
+    if len(files) == 1:
+        file_info = files[0]
+        show_success(f"Archivo encontrado: {file_info.name}")
+    else:
+        show_info(f"Se encontraron {len(files)} archivo(s)")
+        file_names = [f.name for f in files]
+        selected_idx = prompt_file_selection(file_names)
+        file_info = files[selected_idx]
+        show_success(f"Archivo seleccionado: {file_info.name}")
 
     show_step(2, "Carga del archivo")
-    with console.status("[bold cyan]Cargando Excel...[/bold cyan]") as status:
-        df = load_excel(file_info)
+    with console.status("[bold cyan]Cargando archivo...[/bold cyan]"):
+        df = orchestrator.load_file(file_info)
 
-    if df is None:
-        show_error_panel("No se pudo cargar el archivo Excel.")
-        logger.error("Proceso abortado: error al cargar.")
-        raise typer.Exit(code=1)
-
-    column_infos = get_column_infos(df)
+    column_infos = orchestrator.get_columns()
     console.print(create_file_info_panel(file_info, len(df), len(df.columns)))
     console.print()
     console.print(create_columns_table(column_infos))
 
     show_step(3, "Selección de columnas")
     col_indices = prompt_columns(len(df.columns))
-    selected_names = [column_infos[i].name for i in col_indices]
-    show_success(f"Columnas seleccionadas: {', '.join(selected_names)}")
-    logger.info("Columnas seleccionadas: %s", selected_names)
+    selected_df = orchestrator.select_and_extract(col_indices)
+    show_success(f"Columnas seleccionadas: {', '.join(orchestrator.selected_columns)}")
 
     show_step(4, "Tipo de extracción")
-    extraction_type = prompt_extraction_type()
+    orchestrator.extraction_type = prompt_extraction_type()
     type_names = {1: "Valores originales", 2: "Limpieza básica", 3: "Ambos"}
-    show_info(f"Tipo: {type_names[extraction_type]}")
+    show_info(f"Tipo: {type_names[orchestrator.extraction_type]}")
 
     show_step(5, "Título y descripción")
-    title = prompt_text("Ingrese un título")
-    description = prompt_text("Ingrese una descripción")
+    orchestrator.title = prompt_text("Ingrese un título")
+    orchestrator.description = prompt_text("Ingrese una descripción")
 
     show_step(6, "Nombre del archivo de salida")
     if prompt_confirm("¿Desea indicar un nombre personalizado?"):
-        output_filename = prompt_text("Ingrese el nombre del archivo")
-        if output_filename.endswith(".txt"):
-            output_filename = output_filename[:-4]
+        orchestrator.output_filename = prompt_text("Ingrese el nombre del archivo")
+        if orchestrator.output_filename.endswith(".txt"):
+            orchestrator.output_filename = orchestrator.output_filename[:-4]
+        orchestrator.output_filename += ".txt"
     else:
-        output_filename = generate_output_filename(file_info.name)
-        show_info(f"Nombre generado: {output_filename}.txt")
+        orchestrator.output_filename = generate_output_filename(file_info.name)
+        show_info(f"Nombre generado: {orchestrator.output_filename}")
 
     show_step(7, "Procesamiento y exportación")
-    with console.status("[bold cyan]Procesando datos...[/bold cyan]") as status:
-        selected_df = df[[df.columns[i] for i in col_indices]]
-        results = process_extraction(selected_df, selected_names, extraction_type)
+    with console.status("[bold cyan]Procesando datos...[/bold cyan]"):
+        results = orchestrator.process(selected_df)
 
-    summary = ProcessSummary(
-        source_file=file_info.name,
-        columns_extracted=selected_names,
-        extraction_type=extraction_type,
-        title=title,
-        description=description,
-        output_file=f"data/output/{output_filename}.txt",
-        results=results,
-    )
+    summary = orchestrator.build_summary()
 
-    with console.status("[bold cyan]Generando archivo TXT...[/bold cyan]") as status:
+    with console.status("[bold cyan]Generando archivo TXT...[/bold cyan]"):
         txt_content = build_txt_content(summary, results)
-        output_path = export_txt(txt_content, output_filename)
+        output_path = export_txt(txt_content, orchestrator.output_filename)
 
     show_file_generated(output_path)
 
@@ -129,20 +136,27 @@ def run() -> None:
 
 @app.command()
 def validate() -> None:
-    """Valida archivos Excel en el directorio de entrada."""
-    ensure_directories()
+    """Valida archivos en el directorio de entrada."""
+    settings.ensure_directories()
     show_banner()
 
-    show_info("Buscando archivos Excel...")
-    files = find_all_excel_files()
+    show_info("Buscando archivos...")
+    files = validate_file_list()
 
     if not files:
-        show_warning("No se encontraron archivos .xlsx en data/input/")
+        show_warning("No se encontraron archivos en data/input/")
         raise typer.Exit(code=0)
 
     show_success(f"Se encontraron {len(files)} archivo(s)")
     console.print()
     console.print(create_validation_table(files))
+
+
+@app.command()
+def formats() -> None:
+    """Muestra los formatos soportados."""
+    show_banner()
+    console.print(create_formats_table(settings.SUPPORTED_FORMATS))
 
 
 @app.command()
@@ -155,7 +169,7 @@ def info() -> None:
 @app.command()
 def version() -> None:
     """Muestra la versión del programa."""
-    console.print(f"[bold cyan]{APP_NAME}[/bold cyan] v[cyan]{APP_VERSION}[/cyan]")
+    console.print(f"[bold cyan]{settings.APP_NAME}[/bold cyan] v[cyan]{settings.APP_VERSION}[/cyan]")
 
 
 if __name__ == "__main__":
