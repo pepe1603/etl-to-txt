@@ -7,12 +7,12 @@ from rich.panel import Panel
 from rich.text import Text
 
 from src.ui.console import console
-from src.ui.styles import COLORS, PANEL_BORDER_INFO, PANEL_BORDER_SUCCESS
-from src.core.models import ColumnInfo, ExcelFileInfo, ProcessSummary
+from src.ui.styles import COLORS, PANEL_BORDER_INFO, PANEL_BORDER_SUCCESS, ICONS
+from src.models.models import ColumnInfo, FileInfo, ProcessSummary
 
 
 def create_columns_table(columns: Sequence[ColumnInfo]) -> Table:
-    """Crea una tabla Rich con las columnas del Excel."""
+    """Crea una tabla Rich con las columnas del DataFrame."""
     table = Table(
         show_header=True,
         header_style=f"bold {COLORS['primary']}",
@@ -39,11 +39,13 @@ def create_columns_table(columns: Sequence[ColumnInfo]) -> Table:
     return table
 
 
-def create_file_info_panel(file_info: ExcelFileInfo, row_count: int, col_count: int) -> Panel:
+def create_file_info_panel(file_info: FileInfo, row_count: int, col_count: int) -> Panel:
     """Crea un panel con la información del archivo."""
     content = Text()
     content.append("Nombre:      ", style=COLORS["muted"])
     content.append(f"{file_info.name}\n", style=COLORS["text"])
+    content.append("Formato:     ", style=COLORS["muted"])
+    content.append(f"{file_info.extension}\n", style=COLORS["secondary"])
     content.append("Tamaño:      ", style=COLORS["muted"])
     content.append(f"{file_info.size_formatted}\n", style=COLORS["text"])
     content.append("Filas:       ", style=COLORS["muted"])
@@ -64,7 +66,7 @@ def create_summary_panel(summary: ProcessSummary) -> Panel:
     content = Text()
 
     content.append("Archivo origen:\n", style=COLORS["muted"])
-    content.append(f"  {summary.source_file}\n\n", style=COLORS["text"])
+    content.append(f"  {summary.source_file} ({summary.source_format})\n\n", style=COLORS["text"])
 
     content.append("Columnas extraídas:\n", style=COLORS["muted"])
     content.append(f"  {', '.join(summary.columns_extracted)}\n\n", style=COLORS["text"])
@@ -103,15 +105,28 @@ def create_validation_table(files: list[dict[str, str]]) -> Table:
 
     table.add_column("Archivo", style=COLORS["text"], min_width=30)
     table.add_column("Tamaño", justify="right", style=COLORS["secondary"], width=10)
-    table.add_column("Formato", justify="center", width=10)
+    table.add_column("Formato", justify="center", width=14)
     table.add_column("Legible", justify="center", width=10)
 
     for f in files:
-        fmt_status = f"[green]{ICONS['success']}[/green]" if f["format"] == "OK" else f"[red]{ICONS['error']}[/red]"
-        read_status = f"[green]{ICONS['success']}[/green]" if f["readable"] == "OK" else f"[red]{ICONS['error']}[/red]"
+        fmt_ok = f["format"] == "OK"
+        read_ok = f["readable"] == "OK"
+        fmt_status = f"[green]{ICONS['success']}[/green]" if fmt_ok else f"[red]{f['format']}[/red]"
+        read_status = f"[green]{ICONS['success']}[/green]" if read_ok else f"[red]{ICONS['error']}[/red]"
         table.add_row(f["name"], f["size"], fmt_status, read_status)
 
     return table
 
 
-from src.ui.styles import ICONS
+def create_formats_table(formats: tuple[str, ...]) -> Panel:
+    """Crea un panel con los formatos soportados."""
+    content = Text()
+    for fmt in formats:
+        content.append(f"  {ICONS['bullet']} {fmt}\n", style=COLORS["text"])
+
+    return Panel(
+        content,
+        title="[bold cyan]FORMATOS SOPORTADOS[/bold cyan]",
+        border_style=PANEL_BORDER_INFO,
+        padding=(1, 2),
+    )

@@ -1,19 +1,16 @@
-"""Modelos de datos para el proyecto ETL."""
+"""Modelos de datos para el proyecto ETL Multi-Formato."""
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 
 @dataclass
-class ExcelFileInfo:
-    """Información de un archivo Excel detectado."""
+class FileInfo:
+    """Información de un archivo detectado."""
 
     path: Path
     name: str
-    base_name: str
-    date_str: str
-    time_str: str
+    extension: str
     size_bytes: int
     modified_timestamp: float
 
@@ -30,7 +27,7 @@ class ExcelFileInfo:
 
 @dataclass
 class ColumnInfo:
-    """Información de una columna del Excel."""
+    """Información de una columna del DataFrame."""
 
     index: int
     name: str
@@ -65,6 +62,7 @@ class ProcessSummary:
     """Resumen completo del proceso ETL."""
 
     source_file: str
+    source_format: str
     columns_extracted: list[str]
     extraction_type: int
     title: str

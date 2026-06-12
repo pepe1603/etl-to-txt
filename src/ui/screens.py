@@ -8,14 +8,14 @@ from rich.text import Text
 from rich.rule import Rule
 
 from src.ui.console import console
-from src.ui.styles import COLORS, ICONS, PANEL_BORDER_INFO, PANEL_BORDER_SUCCESS, PANEL_BORDER_ERROR, PANEL_BORDER_WARNING
-from src.config.settings import APP_NAME, APP_VERSION, INPUT_DIR
+from src.ui.styles import COLORS, ICONS, PANEL_BORDER_INFO, PANEL_BORDER_SUCCESS, PANEL_BORDER_ERROR
+from src.config.settings import settings
 
 
 def show_banner() -> None:
     """Muestra el banner inicial de la aplicación."""
     banner_text = Text()
-    banner_text.append(f"{APP_NAME} v{APP_VERSION}", style=f"bold {COLORS['primary']}")
+    banner_text.append(f"{settings.APP_NAME} v{settings.APP_VERSION}", style=f"bold {COLORS['primary']}")
 
     panel = Panel(
         Align.center(banner_text),
@@ -29,13 +29,13 @@ def show_banner() -> None:
 
 def show_instructions() -> None:
     """Muestra instrucciones iniciales."""
+    supported = ", ".join(settings.SUPPORTED_FORMATS)
+
     content = Text()
-    content.append("Coloque su archivo Excel (.xlsx) en:\n", style=COLORS["muted"])
-    content.append(f"  {INPUT_DIR}\n\n", style=f"bold {COLORS['text']}")
-    content.append("Formato esperado:\n", style=COLORS["muted"])
-    content.append("  nombre_YYYYMMDD_HHMMSS.xlsx\n\n", style=COLORS["secondary"])
-    content.append("Ejemplo:\n", style=COLORS["muted"])
-    content.append("  clientes_20250612_143501.xlsx", style=COLORS["text"])
+    content.append("Coloque sus archivos en:\n", style=COLORS["muted"])
+    content.append(f"  {settings.INPUT_DIR}\n\n", style=f"bold {COLORS['text']}")
+    content.append("Formatos soportados:\n", style=COLORS["muted"])
+    content.append(f"  {supported}", style=COLORS["secondary"])
 
     panel = Panel(
         content,
@@ -117,17 +117,17 @@ def show_error_panel(message: str) -> None:
 
 def show_config_info() -> None:
     """Muestra información de configuración."""
-    from src.config.settings import INPUT_DIR, OUTPUT_DIR, LOG_FILE
-
     content = Text()
     content.append("Directorio de entrada:\n", style=COLORS["muted"])
-    content.append(f"  {INPUT_DIR}\n\n", style=COLORS["text"])
+    content.append(f"  {settings.INPUT_DIR}\n\n", style=COLORS["text"])
     content.append("Directorio de salida:\n", style=COLORS["muted"])
-    content.append(f"  {OUTPUT_DIR}\n\n", style=COLORS["text"])
+    content.append(f"  {settings.OUTPUT_DIR}\n\n", style=COLORS["text"])
     content.append("Archivo de log:\n", style=COLORS["muted"])
-    content.append(f"  {LOG_FILE}\n\n", style=COLORS["text"])
+    content.append(f"  {settings.LOG_FILE}\n\n", style=COLORS["text"])
+    content.append("Formatos soportados:\n", style=COLORS["muted"])
+    content.append(f"  {', '.join(settings.SUPPORTED_FORMATS)}\n\n", style=COLORS["secondary"])
     content.append("Versión:\n", style=COLORS["muted"])
-    content.append(f"  {APP_VERSION}", style=COLORS["success"])
+    content.append(f"  {settings.APP_VERSION}", style=COLORS["success"])
 
     panel = Panel(
         content,

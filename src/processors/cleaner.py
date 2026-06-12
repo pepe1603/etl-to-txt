@@ -1,17 +1,22 @@
-"""Módulo para limpieza básica de datos."""
+"""Procesador para limpieza básica de datos."""
 
 import logging
-from typing import Any
 
 import pandas as pd
 
-from src.core.models import ExtractionStats, ExtractionResult
+from src.models.models import ExtractionStats, ExtractionResult
 
 logger = logging.getLogger("etl")
 
 
 def clean_series(series: pd.Series) -> tuple[pd.Series, ExtractionStats]:
-    """Aplica limpieza básica a una Serie."""
+    """Aplica limpieza básica a una Serie.
+
+    Operaciones:
+    - Eliminar valores null/NaN
+    - Eliminar valores vacíos
+    - Eliminar espacios al inicio y final
+    """
     original_count = len(series)
 
     null_mask = series.isna() | series.isnull()
@@ -39,7 +44,16 @@ def process_column(
     col_name: str,
     extraction_type: int,
 ) -> ExtractionResult:
-    """Procesa una columna según el tipo de extracción."""
+    """Procesa una columna según el tipo de extracción.
+
+    Args:
+        df: DataFrame con los datos.
+        col_name: Nombre de la columna a procesar.
+        extraction_type: 1=original, 2=limpieza, 3=ambos.
+
+    Returns:
+        ExtractionResult con los datos procesados.
+    """
     series = df[col_name]
     stats = ExtractionStats(original_count=len(series))
 
