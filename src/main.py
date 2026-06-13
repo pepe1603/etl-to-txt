@@ -36,7 +36,7 @@ from src.ui.prompts import (
     prompt_confirm,
     prompt_columns,
     prompt_extraction_type,
-    prompt_file_selection,
+    prompt_file_checkbox,
 )
 from src.processors.validator import find_supported_files, validate_file_list
 from src.exporters.txt_exporter import generate_output_filename, build_txt_content, export_txt
@@ -77,9 +77,7 @@ def run() -> None:
         show_success(f"Archivo encontrado: {file_info.name}")
     else:
         show_info(f"Se encontraron {len(files)} archivo(s)")
-        file_names = [f.name for f in files]
-        selected_idx = prompt_file_selection(file_names)
-        file_info = files[selected_idx]
+        file_info = prompt_file_checkbox(files)
         show_success(f"Archivo seleccionado: {file_info.name}")
 
     show_step(2, "Carga del archivo")
