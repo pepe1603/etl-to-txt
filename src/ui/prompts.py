@@ -3,9 +3,11 @@
 from typing import Optional
 
 from rich.prompt import Prompt, Confirm, IntPrompt
+import questionary
 
 from src.ui.console import console
 from src.ui.styles import COLORS, ICONS
+from src.models.models import FileInfo
 
 
 def prompt_text(message: str, default: Optional[str] = None) -> str:
@@ -120,3 +122,37 @@ def prompt_file_selection(files: list[str]) -> int:
             console.print(f"[{COLORS['error']}]{ICONS['error']} Opción fuera de rango[/{COLORS['error']}]")
         except ValueError:
             console.print(f"[{COLORS['error']}]{ICONS['error']} Ingrese un número válido[/{COLORS['error']}]")
+
+
+def prompt_file_checkbox(files: list[FileInfo]) -> FileInfo:
+    """Solicita al usuario seleccionar un archivo usando checkboxes interactivos.
+    
+    Args:
+        files: Lista de archivos disponibles (ordenados por fecha, más reciente primero).
+        
+    Returns:
+        El FileInfo seleccionado por el usuario.
+    """
+    console.print()
+    console.print(f"[{COLORS['info']}]{ICONS['info']} Seleccione un archivo (↑↓ navegar, Enter confirmar):[/{COLORS['info']}]")
+    
+    choices = []
+    for i, file_info in enumerate(files):
+        label = f"{file_info.name} ({file_info.size_formatted})"
+        if i == 0:
+            label += " [más reciente]"
+        choices.append(questionary.Choice(title=label, value=file_info))
+    
+    selected = questionary.select(
+        message="",
+        choices=choices,
+        default=choices[0],
+        qmark="",
+        pointer="→",
+    ).ask()
+    
+    if selected is None:
+        console.print(f"[{COLORS['error']}]{ICONS['error']} Selección cancelada[/{COLORS['error']}]")
+        raise KeyboardInterrupt()
+    
+    return selected
