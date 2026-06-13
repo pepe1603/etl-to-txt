@@ -1,6 +1,26 @@
-# ETL Multi-Format Extractor v3.0
+# ETL Multi-Format Extractor v3.1.0
 
 Herramienta CLI profesional para extraer columnas desde múltiples formatos de archivo y exportarlas a TXT formateados.
+
+## Requisitos Previos
+
+### Windows 11
+
+Instalar Python usando winget:
+
+```powershell
+winget install 9NQ7512CXL7T
+```
+
+O descargar desde [python.org](https://www.python.org/downloads/)
+
+### Linux/Mac
+
+Python 3.11+ generalmente viene preinstalado. Verificar con:
+
+```bash
+python3 --version
+```
 
 ## Formatos Soportados
 
